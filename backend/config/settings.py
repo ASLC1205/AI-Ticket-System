@@ -42,6 +42,11 @@ INSTALLED_APPS = [
     'apps.accounts',
     'apps.customers',
     'rest_framework_simplejwt.token_blacklist',
+    'apps.agents',
+    'apps.tickets',
+    'apps.categories',
+    'apps.conversations',
+    'apps.knowledge_base',
 ]
 
 MIDDLEWARE = [

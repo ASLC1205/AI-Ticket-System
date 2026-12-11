@@ -16,17 +16,26 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
 
 urlpatterns = [
     path('admin/', admin.site.urls),
 
+    path('api/accounts/', include('apps.accounts.urls')),
+    path('api/customers/', include('apps.customers.urls')),
+    path('api/agents/', include('apps.agents.urls')),
+    path('api/tickets/', include('apps.tickets.urls')),
+    path('api/categories/', include('apps.categories.urls')),
+    path('api/conversations/', include('apps.conversations.urls')),
     path(
-        'api/accounts/',
-        include('apps.accounts.urls')
-    ),
-
-    path(
-        'api/customers/',
-        include('apps.customers.urls')
-    ),
+    'api/knowledge-base/',
+    include('apps.knowledge_base.urls')
+),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT
+    )
