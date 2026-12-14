@@ -1,9 +1,11 @@
+
 import uuid
-from apps.categories.models import Category
 
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
+
+from apps.categories.models import Category
 
 
 class Complaint(models.Model):
@@ -23,12 +25,11 @@ class Complaint(models.Model):
 
     description = models.TextField()
 
-  
     category = models.ForeignKey(
-    Category,
-    on_delete=models.PROTECT,
-    related_name='complaints'
-)
+        Category,
+        on_delete=models.PROTECT,
+        related_name='complaints'
+    )
 
     status = models.CharField(
         max_length=30,
@@ -81,6 +82,36 @@ class Ticket(models.Model):
 
     updated_at = models.DateTimeField(auto_now=True)
 
+    # SLA deadlines
+    response_due_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    resolution_due_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    # SLA tracking
+    first_response_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    resolved_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    response_sla_breached = models.BooleanField(
+        default=False
+    )
+
+    resolution_sla_breached = models.BooleanField(
+        default=False
+    )
+
     def save(self, *args, **kwargs):
 
         if not self.ticket_id:
@@ -99,3 +130,6 @@ class Ticket(models.Model):
             )
 
         super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.ticket_id

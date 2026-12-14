@@ -1,14 +1,20 @@
+
 from django.shortcuts import get_object_or_404
 from django.db import transaction
+
 from apps.customers.permissions import IsCustomer
+from apps.agents.permissions import IsAgent
+from apps.notifications.services import create_notification
+
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from apps.agents.permissions import IsAgent
-from apps.accounts.models import User
+
 from .models import Complaint, Ticket
 from .serializers import ComplaintSerializer, TicketSerializer
+from apps.tickets.sla_services import set_ticket_sla_deadlines
+from django.utils import timezone
 
 
 # Customer submits a complaint
@@ -40,7 +46,6 @@ class ComplaintCreateAPIView(generics.CreateAPIView):
 
 
 # Customer views own complaints
-# Customer views their own complaints
 class CustomerComplaintListAPIView(generics.ListAPIView):
 
     serializer_class = ComplaintSerializer
@@ -54,7 +59,6 @@ class CustomerComplaintListAPIView(generics.ListAPIView):
 
 
 # Agent views new complaints
-# Agent views new complaints
 class AgentComplaintListAPIView(generics.ListAPIView):
 
     serializer_class = ComplaintSerializer
@@ -65,6 +69,7 @@ class AgentComplaintListAPIView(generics.ListAPIView):
         return Complaint.objects.filter(
             status='NEW'
         ).order_by('created_at')
+
 
 # Agent generates a ticket from a complaint
 class GenerateTicketAPIView(APIView):
@@ -88,7 +93,9 @@ class GenerateTicketAPIView(APIView):
 
             if complaint.status != 'NEW':
                 return Response(
-                    {'error': 'A ticket has already been generated for this complaint.'},
+                    {
+                        'error': 'A ticket has already been generated for this complaint.'
+                    },
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
@@ -96,9 +103,23 @@ class GenerateTicketAPIView(APIView):
                 complaint=complaint,
                 assigned_agent=request.user
             )
+            set_ticket_sla_deadlines(ticket)
 
             complaint.status = 'TICKET_CREATED'
-            complaint.save(update_fields=['status', 'updated_at'])
+            complaint.save(
+                update_fields=['status', 'updated_at']
+            )
+
+            # Notify customer about ticket creation
+            create_notification(
+                recipient=complaint.customer,
+                title="Ticket Created",
+                message=(
+                    f"Your complaint '{complaint.subject}' has been "
+                    f"converted into ticket {ticket.ticket_id}."
+                ),
+                notification_type="TICKET_CREATED"
+            )
 
         return Response(
             {
@@ -109,7 +130,6 @@ class GenerateTicketAPIView(APIView):
         )
 
 
-# Agent views assigned tickets
 # Agent views assigned tickets
 class AgentTicketListAPIView(generics.ListAPIView):
 
@@ -138,7 +158,9 @@ class CustomerTicketListAPIView(generics.ListAPIView):
             complaint__customer=self.request.user
         ).order_by('-created_at')
 
+
 # Agent updates ticket status
+
 class TicketStatusUpdateAPIView(APIView):
 
     permission_classes = [IsAuthenticated, IsAgent]
@@ -167,7 +189,39 @@ class TicketStatusUpdateAPIView(APIView):
             )
 
         ticket.status = new_status
-        ticket.save(update_fields=['status', 'updated_at'])
+
+        # Record the first resolution timestamp
+        if new_status == 'RESOLVED' and ticket.resolved_at is None:
+            ticket.resolved_at = timezone.now()
+
+        # Clear resolution timestamp if reopened
+        elif new_status in ['OPEN', 'IN_PROGRESS']:
+            ticket.resolved_at = None
+
+        ticket.save(
+            update_fields=[
+                'status',
+                'resolved_at',
+                'updated_at'
+            ]
+        )
+
+        # Notify customer about ticket status update
+        notification_type = (
+            'TICKET_RESOLVED'
+            if new_status == 'RESOLVED'
+            else 'TICKET_UPDATED'
+        )
+
+        create_notification(
+            recipient=ticket.complaint.customer,
+            title="Ticket Status Updated",
+            message=(
+                f"Your ticket {ticket.ticket_id} "
+                f"status is now {new_status}."
+            ),
+            notification_type=notification_type
+        )
 
         return Response(
             {

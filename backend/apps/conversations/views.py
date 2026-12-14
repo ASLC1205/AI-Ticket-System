@@ -4,6 +4,7 @@ from pathlib import Path
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from rest_framework import generics
 from rest_framework.exceptions import PermissionDenied
@@ -122,10 +123,19 @@ class MessageListCreateAPIView(APIView):
         serializer = MessageSerializer(data=request.data)
 
         if serializer.is_valid():
-            serializer.save(
+            message = serializer.save(
                 conversation=conversation,
                 sender=request.user
             )
+
+            # Record the first response from the agent
+            if request.user == conversation.agent:
+                Ticket.objects.filter(
+                    pk=conversation.ticket_id,
+                    first_response_at__isnull=True
+                ).update(
+                    first_response_at=timezone.now()
+                )
 
             return Response(
                 serializer.data,

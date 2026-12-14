@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'apps.conversations',
     'apps.knowledge_base',
     'apps.ai_assistant',
+    'apps.notifications',
 ]
 
 MIDDLEWARE = [

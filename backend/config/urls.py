@@ -33,6 +33,10 @@ urlpatterns = [
     include('apps.knowledge_base.urls')
 ),
 path('api/ai/', include('apps.ai_assistant.urls')),
+path(
+    'api/notifications/',
+    include('apps.notifications.urls')
+),
 ]
 
 if settings.DEBUG:
