@@ -37,6 +37,15 @@ path(
     'api/notifications/',
     include('apps.notifications.urls')
 ),
+path(
+    'api/analytics/',
+    include('apps.analytics.urls')
+),
+path('api/feedback/', include('apps.feedback.urls')),
+path(
+    'api/audit-logs/',
+    include('apps.audit_logs.urls')
+),
 ]
 
 if settings.DEBUG:
