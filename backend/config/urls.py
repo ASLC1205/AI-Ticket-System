@@ -32,6 +32,7 @@ urlpatterns = [
     'api/knowledge-base/',
     include('apps.knowledge_base.urls')
 ),
+path('api/ai/', include('apps.ai_assistant.urls')),
 ]
 
 if settings.DEBUG:
