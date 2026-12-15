@@ -67,6 +67,22 @@ class ProfileAPIView(APIView):
         serializer = ProfileSerializer(request.user)
         return Response(serializer.data)
 
+    def patch(self, request):
+        serializer = ProfileSerializer(
+            request.user,
+            data=request.data,
+            partial=True
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
 
 # 4. User Logout
 class LogoutAPIView(APIView):
